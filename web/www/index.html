@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Music Wrapped</title>
-  <meta name="description" content="Your listening recap from your Spotify and YouTube Music data, made in your browser.">
+  <meta name="description" content="Your listening recap from your Spotify, YouTube Music and Better Together data, made in your browser.">
   <link rel="icon" href="favicon.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preload" href="fonts/tiny5mono-regular.woff2" as="font" type="font/woff2" crossorigin>
@@ -46,7 +46,7 @@
         } catch {}
       </script>
       <img class="thumb" src="sample.png" alt="" width="1080" height="1920">
-      <p class="lede">Your listening recap, as an image, from your Spotify and YouTube Music data.</p>
+      <p class="lede">Your listening recap, as an image, from your Spotify, YouTube Music and Better Together data.</p>
     </header>
 
     <section id="data" aria-labelledby="files-title">
@@ -80,6 +80,13 @@
             <li>Under “Multiple formats”, change history from HTML to <strong>JSON</strong>.</li>
             <li>Add the ZIP as is, or <code>watch-history.json</code> from it.
               <code>My Activity.json</code> from “My Activity” → YouTube works too, under any name.</li>
+          </ol>
+        </details>
+        <details>
+          <summary><span>How to get your Better Together data <small>(download from bt)</small></span></summary>
+          <ol>
+            <li>In <a href="https://github.com/lulivi/bt">Better Together</a>, click “Download my history”.</li>
+            <li>Add the <code>bt-history-&lt;name&gt;.json</code> file as is.</li>
           </ol>
         </details>
       </div>

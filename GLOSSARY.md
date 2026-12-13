@@ -1,6 +1,6 @@
 # Music Wrapped
 
-A listening recap built from Spotify and YouTube Music data exports.
+A listening recap built from Spotify, YouTube Music and Better Together data exports.
 
 ## Language
 
@@ -44,6 +44,10 @@ _Avoid_: Short history
 The watch history Google Takeout exports (as `watch-history.json` or `My Activity.json`), from which mw reads the YouTube Music plays.
 _Avoid_: Takeout file, watch history file
 
+**Better Together history**:
+The file a listener downloads from [Better Together](https://github.com/lulivi/bt) (`bt-history-<name>.json`), in the extended history's format with `"platform": "bt"`; its plays are real and keep the YouTube video ID.
+_Avoid_: bt file, bt export
+
 **Web page**:
 mw running in the browser, published on GitHub Pages.
 _Avoid_: Web app, site, frontend
@@ -65,5 +69,5 @@ A Noto font for the characters Inter lacks (Japanese, Arabic, emoji…), downloa
 _Avoid_: Extra font, CJK font
 
 **Service link**:
-Where a top list entry leads on the web page: the artist or song on Spotify or YouTube Music, on the service it was played on most.
+Where a top list entry leads on the web page: the artist or song on Spotify or YouTube Music, on the service it was played on most (Better Together plays lead to YouTube Music).
 _Avoid_: URL, platform link

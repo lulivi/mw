@@ -2,7 +2,7 @@
   <img src="docs/logo.svg" alt="mw — Music Wrapped" width="400">
 </h1>
 
-Your own "Wrapped" from your Spotify and YouTube Music data: total minutes, minutes per month, top artists and top songs, for any date range you want. It creates a 1080×1920 vertical image ready to share from your phone.
+Your own "Wrapped" from your Spotify, YouTube Music and Better Together data: total minutes, minutes per month, top artists and top songs, for any date range you want. It creates a 1080×1920 vertical image ready to share from your phone.
 
 Everything runs locally: your data never leaves your computer. The only downloads are the shared [song database](data/README.md) and, for names in scripts like Japanese, Arabic or emoji, the fonts to draw them (no data of yours is sent); `--offline` skips them.
 
@@ -17,7 +17,7 @@ Everything runs locally: your data never leaves your computer. The only download
 
 ## Use it in the browser
 
-The easiest way, with nothing to install: open **[lulivi.github.io/mw](https://lulivi.github.io/mw/)**, add your [Spotify and YouTube data](#prerequisites), choose the options and download the image (or share it, on a phone). It runs this same program in your browser, so your files are never uploaded and the image is the same as from the command line. How it works: [docs/web.md](docs/web.md).
+The easiest way, with nothing to install: open **[lulivi.github.io/mw](https://lulivi.github.io/mw/)**, add your [Spotify, YouTube and Better Together data](#prerequisites), choose the options and download the image (or share it, on a phone). It runs this same program in your browser, so your files are never uploaded and the image is the same as from the command line. How it works: [docs/web.md](docs/web.md).
 
 ## Samples
 
@@ -85,6 +85,10 @@ The basic history ("Account data", `StreamingHistory_music_*.json`) also works, 
 3. Under "Multiple formats", change history from HTML to **JSON**.
 4. Use the ZIP as is (`mw` reads it), or `watch-history.json` from it. `My Activity.json` from "My Activity" → YouTube works too, under any name.
 
+### Better Together
+
+In [Better Together](https://github.com/lulivi/bt), click "Download my history" and use the `bt-history-<name>.json` file as is.
+
 ## Running
 
 ```bash
@@ -93,6 +97,9 @@ The basic history ("Account data", `StreamingHistory_music_*.json`) also works, 
 
 # A custom range, Spotify only, terminal only
 ./mw --spotify ./my_data/spotify --from 2024-06-01 --to 2025-05-31 --no-image
+
+# Better Together alone, or with the others
+./mw --bt ./bt-history-alice.json --spotify ./my_data/spotify
 
 # Your whole history (no dates)
 ./mw --spotify ./my_data/spotify --ytm ./my_data/watch-history.json
@@ -105,6 +112,7 @@ On Windows use `mw.exe`; after `cargo install`, just `mw`. Run `mw --help` for e
 - Spotify plays shorter than 30 seconds don't count (they're skips), same as the official Wrapped. Podcasts and audiobooks are ignored.
 - YouTube Music doesn't record how long you listened to each song, only that you played it. Each play counts `--ytm-avg-minutes` minutes, which is why the total is marked as estimated when YouTube Music is included ("≈" in the terminal, a note under the image on the web page).
 - Songs in the [song database](data/README.md) count their song length instead, assuming you listened to the whole song. A play is matched by video ID (then the database names replace the Takeout ones, which carry wording like "Watched" in your account language) or else by artist and title. `mw` keeps a copy of the database in your cache folder and, on every run, downloads it again only if it changed: with no connection it uses that copy, and with no copy every play keeps the estimate. `--offline` uses only the copy; `--db <URL|PATH>` reads another database.
+- Better Together plays count the time you listened, like Spotify's, shown as "Better Together". They are not matched with your YouTube history, so a song you played in both counts in both.
 - Artists and songs are merged across sources ignoring case, accents and YouTube add-ons like " - Topic" or "(Official Video)".
 
 ## Sharing song lengths
@@ -119,8 +127,8 @@ Pass the exports you have, one or both:
 ./mw db export --spotify ./my_data/spotify --ytm ./my_data/watch-history.json
 ```
 
-From Spotify it shares the lengths of the songs you played to the end
-(`spotify-durations-….json`); from YouTube Music, the songs the database is
+From Spotify and Better Together (`--bt <file>`) it shares the lengths of the songs you played to the end
+(`spotify-durations-….json`, `bt-durations-….json`); from YouTube Music, the songs the database is
 missing (`ytm-missing-….json`). Each file has only the songs the database
 doesn't have yet. Send them to the maintainer; there's nothing to edit. Spotify needs the Extended streaming history.
 

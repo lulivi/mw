@@ -55,7 +55,7 @@ makes only these requests:
   downloaded leaves its characters as boxes, and the notes say so.
 
 Clicking an artist or song of the top lists opens Spotify or YouTube Music
-in a new tab, with only that artist or song in the address; nothing is sent
+(where Better Together plays go too) in a new tab, with only that artist or song in the address; nothing is sent
 before the click.
 
 No analytics or other third-party files.

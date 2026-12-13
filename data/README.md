@@ -29,7 +29,7 @@ every run asks this repository for it, downloading it only when it changed.
   cleaned title, joined by `|` (the artist key has only letters and digits, so the first `|` always ends it).
 - `album` (optional): an album the song is on. Not part of the key.
 - `seconds`: length of the song, greater than 0.
-- `source`: where the length comes from: `musicbrainz`, `spotify` or `manual`.
+- `source`: where the length comes from: `musicbrainz`, `spotify`, `bt` (Better Together) or `manual`.
 - `mbid` (optional): MusicBrainz recording ID.
 - `video_ids` (optional): YouTube video IDs of this song. A video ID belongs to
   one song only. A play matching one also takes the song's artist and title.

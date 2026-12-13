@@ -7,6 +7,7 @@ use chrono::{DateTime, Utc};
 pub enum Source {
     Spotify,
     YouTubeMusic,
+    BetterTogether,
 }
 
 impl Source {
@@ -15,6 +16,7 @@ impl Source {
         match self {
             Source::Spotify => "Spotify",
             Source::YouTubeMusic => "YouTube Music",
+            Source::BetterTogether => "Better Together",
         }
     }
 }
@@ -36,7 +38,7 @@ pub struct Play {
     pub estimated: bool,
     /// Service it comes from.
     pub source: Source,
-    /// YouTube video ID (YouTube Music only), used to look up the song database.
+    /// YouTube video ID (YouTube Music and Better Together), used to look up the song database.
     pub video_id: Option<String>,
     /// Spotify track ID (extended history only), for the song's service link.
     pub spotify_id: Option<String>,

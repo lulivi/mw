@@ -24,6 +24,10 @@ struct ExtendedEntry {
     reason_end: Option<String>,
     /// `spotify:track:<id>`.
     spotify_track_uri: Option<String>,
+    /// `"bt"` in Better Together's history, which has this file's format.
+    platform: Option<String>,
+    /// YouTube video ID (Better Together only).
+    video_id: Option<String>,
 }
 
 /// One play in the basic history.
@@ -41,34 +45,69 @@ struct BasicEntry {
 /// extended history. Fails if there is none: the basic history doesn't say how a
 /// play ended. `place` says where the files come from, for messages.
 pub fn full_plays(files: &[File], place: &str) -> Result<Vec<Play>> {
-    let histories: Vec<_> = files
-        .iter()
-        .filter_map(|f| parse_entries(f.text().ok()?))
-        .collect();
+    let histories = histories(files, Source::Spotify);
     if histories.is_empty() {
         bail!(
             "Spotify song lengths need the Extended streaming history (Streaming_History_Audio_*.json) in {place}; the basic history doesn't say whether a play reached the end"
         );
     }
-    Ok(histories
+    Ok(full(histories))
+}
+
+/// Like [`full_plays`], for Better Together's history (`bt-history-*.json`).
+pub fn full_bt_plays(files: &[File], place: &str) -> Result<Vec<Play>> {
+    let histories = histories(files, Source::BetterTogether);
+    if histories.is_empty() {
+        bail!("No Better Together history (bt-history-*.json) found in {place}");
+    }
+    Ok(full(histories))
+}
+
+/// What each file holds of `source`'s extended-history format.
+fn histories(files: &[File], source: Source) -> Vec<Vec<(Play, Option<String>)>> {
+    files
+        .iter()
+        .filter_map(|f| parse_entries(f.text().ok()?, source))
+        .collect()
+}
+
+/// The plays that reached the end of the song.
+fn full(histories: Vec<Vec<(Play, Option<String>)>>) -> Vec<Play> {
+    histories
         .into_iter()
         .flatten()
         .filter(|(_, reason)| reason.as_deref() == Some("trackdone"))
         .map(|(p, _)| p)
-        .collect())
+        .collect()
 }
 
-/// Parses an extended history file. Entries without a track name are podcasts,
-/// audiobooks or empty, and are ignored. `None` when the text isn't an extended
-/// history, or holds no entries.
+/// Parses a Spotify extended history file. Entries without a track name are
+/// podcasts, audiobooks or empty, and are ignored. `None` when the text isn't
+/// one, or holds no entries.
 pub(crate) fn parse_extended(text: &str) -> Option<Vec<Play>> {
-    Some(parse_entries(text)?.into_iter().map(|(p, _)| p).collect())
+    parse_plays(text, Source::Spotify)
 }
 
-/// Parses an extended history file into plays with their `reason_end`, as
-/// [`parse_extended`] does.
-fn parse_entries(text: &str) -> Option<Vec<(Play, Option<String>)>> {
-    let entries: Vec<ExtendedEntry> = serde_json::from_str(text).ok()?;
+/// Parses a Better Together history file: the extended history's format, with
+/// `"platform": "bt"` in its entries. `None` when the text isn't one.
+pub(crate) fn parse_bt(text: &str) -> Option<Vec<Play>> {
+    parse_plays(text, Source::BetterTogether)
+}
+
+fn parse_plays(text: &str, source: Source) -> Option<Vec<Play>> {
+    Some(
+        parse_entries(text, source)?
+            .into_iter()
+            .map(|(p, _)| p)
+            .collect(),
+    )
+}
+
+/// Parses the entries of `source` (Better Together's are marked by their
+/// platform, so they never load as Spotify) into plays with their `reason_end`.
+fn parse_entries(text: &str, source: Source) -> Option<Vec<(Play, Option<String>)>> {
+    let mut entries: Vec<ExtendedEntry> = serde_json::from_str(text).ok()?;
+    entries.retain(|e| (e.platform.as_deref() == Some("bt")) == (source == Source::BetterTogether));
     if entries.is_empty() {
         return None;
     }
@@ -90,8 +129,8 @@ fn parse_entries(text: &str) -> Option<Vec<(Play, Option<String>)>> {
                 album: e.master_metadata_album_album_name,
                 ms_played: e.ms_played,
                 estimated: false,
-                source: Source::Spotify,
-                video_id: None,
+                source,
+                video_id: e.video_id,
                 spotify_id: e
                     .spotify_track_uri
                     .and_then(|u| Some(u.strip_prefix("spotify:track:")?.to_string())),
@@ -156,6 +195,17 @@ mod tests {
             plays[0].spotify_id.as_deref(),
             Some("4uLU6hMCjMI75M1A2tKUQC")
         );
+    }
+
+    #[test]
+    fn bt_history_is_not_spotify() {
+        let json = r#"[{"ts":"2026-12-01T20:03:30Z","ms_played":210000,"master_metadata_track_name":"Instant Crush","master_metadata_album_artist_name":"Daft Punk","master_metadata_album_album_name":null,"reason_end":"trackdone","platform":"bt","video_id":"aaaaaaaaaaa","added_by":"alice"}]"#;
+        assert!(parse_extended(json).is_none());
+        let plays = parse_bt(json).unwrap();
+        assert_eq!(plays[0].source, Source::BetterTogether);
+        assert_eq!(plays[0].video_id.as_deref(), Some("aaaaaaaaaaa"));
+        assert!(!plays[0].estimated);
+        assert!(parse_bt(r#"[{"ts":"2025-01-02T10:00:00Z","ms_played":1,"master_metadata_track_name":"S","master_metadata_album_artist_name":"A"}]"#).is_none());
     }
 
     #[test]

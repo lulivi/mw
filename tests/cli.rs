@@ -71,6 +71,68 @@ fn terminal_only_and_spotify_only() {
 }
 
 #[test]
+fn bt_alone_makes_a_recap_and_is_not_spotify() {
+    let bt = fixtures().join("bt-history.json");
+    let output = bin()
+        .arg("--bt")
+        .arg(&bt)
+        .arg("--no-image")
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(stdout.contains("Instant Crush"), "{stdout}");
+    assert!(String::from_utf8_lossy(&output.stderr).contains("Better Together"));
+
+    let output = bin()
+        .arg("--spotify")
+        .arg(&bt)
+        .arg("--no-image")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("No Spotify files"));
+}
+
+#[test]
+fn exports_bt_song_lengths_with_video_ids() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("songs.json");
+    std::fs::write(&db, r#"{"version": 1, "songs": {}}"#).unwrap();
+    let o = bin()
+        .args(["db", "export", "--bt"])
+        .arg(fixtures().join("bt-history.json"))
+        .arg("--db")
+        .arg(&db)
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let file = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| {
+            p.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("bt-durations-")
+        })
+        .expect("export file");
+    let json: serde_json::Value = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+    assert_eq!(
+        json,
+        serde_json::json!([
+            {"artist": "Daft Punk", "title": "Instant Crush", "album": "Random Access Memories",
+             "video_ids": ["aaaaaaaaaaa"], "source": "bt", "seconds": 211}
+        ])
+    );
+}
+
+#[test]
 fn terminal_goes_by_year_past_24_months() {
     let output = bin()
         .arg("--spotify")
