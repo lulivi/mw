@@ -33,6 +33,10 @@ struct Cli {
     #[arg(long, value_name = "PATH")]
     ytm: Option<PathBuf>,
 
+    /// Folder, ZIP or file with the Better Together history (bt-history-<name>.json)
+    #[arg(long, value_name = "PATH")]
+    bt: Option<PathBuf>,
+
     /// Whole calendar year (shortcut for --from YYYY-01-01 --to YYYY-12-31)
     #[arg(long, value_name = "YYYY", conflicts_with_all = ["from", "to"])]
     year: Option<i32>,
@@ -110,8 +114,8 @@ enum Command {
 /// `mw db` commands.
 #[derive(Subcommand)]
 enum DbCommand {
-    /// From one or both exports, write the song lengths of your Spotify full plays and the YouTube Music songs the song database doesn't have to files you can share, without your listening history
-    #[command(group = clap::ArgGroup::new("export").required(true).multiple(true).args(["spotify", "ytm"]))]
+    /// From your exports, write the song lengths of your Spotify and Better Together full plays and the YouTube Music songs the song database doesn't have to files you can share, without your listening history
+    #[command(group = clap::ArgGroup::new("export").required(true).multiple(true).args(["spotify", "ytm", "bt"]))]
     Export {
         /// Folder, ZIP or file with Spotify's Streaming_History_Audio_*.json files
         #[arg(long, value_name = "DIR")]
@@ -120,6 +124,10 @@ enum DbCommand {
         /// Folder, ZIP or file with the YouTube history from Google Takeout (watch-history.json or My Activity.json)
         #[arg(long, value_name = "PATH")]
         ytm: Option<PathBuf>,
+
+        /// Folder, ZIP or file with the Better Together history (bt-history-<name>.json)
+        #[arg(long, value_name = "PATH")]
+        bt: Option<PathBuf>,
 
         #[command(flatten)]
         db: DbArgs,
@@ -194,9 +202,17 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
     if let Some(Command::Db(cmd)) = &cli.command {
         return match cmd {
-            DbCommand::Export { spotify, ytm, db } => {
-                export(spotify.as_deref(), ytm.as_deref(), db.origin())
-            }
+            DbCommand::Export {
+                spotify,
+                ytm,
+                bt,
+                db,
+            } => export(
+                spotify.as_deref(),
+                ytm.as_deref(),
+                bt.as_deref(),
+                db.origin(),
+            ),
             DbCommand::Resolve { file, limit } => resolve(file, *limit),
             DbCommand::Import {
                 file,
@@ -207,8 +223,10 @@ fn main() -> Result<()> {
         };
     }
 
-    if cli.spotify.is_none() && cli.ytm.is_none() {
-        bail!("Provide at least one source: --spotify <folder> and/or --ytm <watch-history.json>");
+    if cli.spotify.is_none() && cli.ytm.is_none() && cli.bt.is_none() {
+        bail!(
+            "Provide at least one source: --spotify <folder>, --ytm <watch-history.json> and/or --bt <bt-history.json>"
+        );
     }
 
     let (from, to) = match cli.year {
@@ -244,6 +262,10 @@ fn main() -> Result<()> {
     }
     if let Some(file) = &cli.ytm {
         plays.extend(load_ytm(file, cli.ytm_avg_minutes, cli.db.origin())?);
+    }
+
+    if let Some(path) = &cli.bt {
+        plays.extend(load_bt(path)?);
     }
 
     let filters = Filters {
@@ -336,6 +358,19 @@ fn load_spotify(path: &Path) -> Result<Vec<Play>> {
     Ok(loaded.plays)
 }
 
+/// Loads the Better Together history and reports how many plays were read.
+fn load_bt(path: &Path) -> Result<Vec<Play>> {
+    let found = sources::read(&read_path(path, "Better Together")?, 0.0)?;
+    let Some(loaded) = found.bt else {
+        bail!(
+            "No Better Together history found in {}. Looking for bt-history-<name>.json, downloaded from bt.",
+            path.display()
+        );
+    };
+    report("Better Together", loaded.plays.len(), &loaded.warnings);
+    Ok(loaded.plays)
+}
+
 /// Reads the files at `path` (a folder or a file) of the `service` export.
 fn read_path(path: &Path, service: &str) -> Result<Vec<sources::File>> {
     if !path.exists() {
@@ -379,7 +414,12 @@ fn load_ytm(path: &Path, avg_minutes: f64, db: songdb::Origin) -> Result<Vec<Pla
 
 /// Writes the contribution files of the given exports, reading the song
 /// database once.
-fn export(spotify: Option<&Path>, ytm: Option<&Path>, origin: songdb::Origin) -> Result<()> {
+fn export(
+    spotify: Option<&Path>,
+    ytm: Option<&Path>,
+    bt: Option<&Path>,
+    origin: songdb::Origin,
+) -> Result<()> {
     // Read the exports first, so a bad path fails before the download.
     let spotify = spotify
         .map(|dir| {
@@ -387,6 +427,14 @@ fn export(spotify: Option<&Path>, ytm: Option<&Path>, origin: songdb::Origin) ->
         })
         .transpose()?;
     let ytm = ytm.map(|file| read_ytm(file, 0.0)).transpose()?;
+    let bt = bt
+        .map(|path| {
+            sources::spotify::full_bt_plays(
+                &read_path(path, "Better Together")?,
+                &path.display().to_string(),
+            )
+        })
+        .transpose()?;
     let (db, warnings) = songdb::load(origin, songdb::cache_path().as_deref());
     for w in &warnings {
         eprintln!("warning: {w}");
@@ -394,9 +442,16 @@ fn export(spotify: Option<&Path>, ytm: Option<&Path>, origin: songdb::Origin) ->
     if db.is_none() {
         eprintln!("warning: no song database; exporting every song");
     }
-    let both = spotify.is_some() && ytm.is_some();
+    let both = [spotify.is_some(), ytm.is_some(), bt.is_some()]
+        .iter()
+        .filter(|x| **x)
+        .count()
+        > 1;
     if let Some(plays) = spotify {
-        export_spotify(&plays, db.as_ref())?;
+        export_durations("spotify-durations", &plays, db.as_ref())?;
+    }
+    if let Some(plays) = bt {
+        export_durations("bt-durations", &plays, db.as_ref())?;
     }
     if let Some(loaded) = ytm {
         write_contribution("ytm-missing", &songdb::missing(&loaded.plays, db.as_ref()))?;
@@ -408,13 +463,17 @@ fn export(spotify: Option<&Path>, ytm: Option<&Path>, origin: songdb::Origin) ->
     Ok(())
 }
 
-/// Writes the song lengths of the Spotify full `plays` that `db` doesn't have
-/// to `spotify-durations-<local date and time>.json`, the unverified ones with
-/// a `check`.
-fn export_spotify(plays: &[Play], db: Option<&songdb::Db>) -> Result<()> {
-    let m = lengths::measure(plays, |k| db.is_some_and(|d| d.contains(k)));
+/// Writes the song lengths of the full `plays` that `db` doesn't have to
+/// `<prefix>-<local date and time>.json`, the unverified ones with a `check`.
+fn export_durations(prefix: &str, plays: &[Play], db: Option<&songdb::Db>) -> Result<()> {
+    let mut m = lengths::measure(plays, |k| db.is_some_and(|d| d.contains(k)));
+    if prefix == "bt-durations" {
+        for s in &mut m.songs {
+            s.source = Some("bt".into());
+        }
+    }
 
-    write_contribution("spotify-durations", &m.songs)?;
+    write_contribution(prefix, &m.songs)?;
     print_songs("  to check, only one full play", m.single, [], false);
     print_songs(
         "  to check, full plays don't agree on a length",

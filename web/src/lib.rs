@@ -100,7 +100,7 @@ impl Session {
     pub fn years(&self, tz: &str) -> Result<Vec<i32>, JsError> {
         let tz = time_zone(tz).map_err(js)?;
         let found = sources::combine(self.contents()).map_err(js)?;
-        let years: BTreeSet<i32> = [found.spotify, found.youtube]
+        let years: BTreeSet<i32> = [found.spotify, found.youtube, found.bt]
             .into_iter()
             .flatten()
             .flat_map(|l| l.plays)
@@ -144,8 +144,8 @@ impl Session {
         tz: &str,
     ) -> Result<Recap> {
         let found = sources::combine(self.contents())?;
-        if found.spotify.is_none() && found.youtube.is_none() {
-            bail!("Add your Spotify or YouTube history first.");
+        if found.spotify.is_none() && found.youtube.is_none() && found.bt.is_none() {
+            bail!("Add your Spotify, YouTube or Better Together history first.");
         }
         let from = date(from)?;
         let to = date(to)?;
@@ -169,6 +169,9 @@ impl Session {
         let mut notes = vec![];
         if let Some(loaded) = found.spotify {
             notes.extend(loaded.warnings);
+            plays.extend(loaded.plays);
+        }
+        if let Some(loaded) = found.bt {
             plays.extend(loaded.plays);
         }
         if let Some(mut loaded) = found.youtube {
@@ -244,7 +247,8 @@ impl Session {
                             "artist": e.detail,
                             "service": match e.source {
                                 Source::Spotify => "spotify",
-                                Source::YouTubeMusic => "youtube",
+                                // bt plays are YouTube videos.
+                                Source::YouTubeMusic | Source::BetterTogether => "youtube",
                             },
                             "id": e.id,
                         })
@@ -261,11 +265,13 @@ fn describe(contents: &[Content]) -> Vec<String> {
     let mut extended = None;
     let mut basic = None;
     let mut youtube = None;
+    let mut bt = None;
     let mut html = false;
     for c in contents {
         match c {
             Content::Extended(p) => *extended.get_or_insert(0) += p.len(),
             Content::Basic(p) => *basic.get_or_insert(0) += p.len(),
+            Content::Bt(p) => *bt.get_or_insert(0) += p.len(),
             Content::YouTube(p) => *youtube.get_or_insert(0) += p.len(),
             Content::Html(_) => html = true,
             Content::Unused(_) => {}
@@ -285,11 +291,14 @@ fn describe(contents: &[Content]) -> Vec<String> {
             count(n, "YouTube Music play")
         ));
     }
+    if let Some(n) = bt {
+        lines.push(format!("Better Together history: {}", count(n, "play")));
+    }
     if html {
         lines.push("YouTube history as HTML: can't be read, export it as JSON".into());
     }
     if lines.is_empty() {
-        lines.push("Not used: no Spotify or YouTube history in it".into());
+        lines.push("Not used: no Spotify, YouTube or Better Together history in it".into());
     }
     lines
 }
@@ -329,7 +338,10 @@ mod tests {
             .add(1, "Userdata.json".into(), b"{}".to_vec())
             .ok()
             .unwrap();
-        assert_eq!(lines, ["Not used: no Spotify or YouTube history in it"]);
+        assert_eq!(
+            lines,
+            ["Not used: no Spotify, YouTube or Better Together history in it"]
+        );
         assert!(s.has_youtube());
 
         let err = s.recap("2025-03-01", "2025-02-01", "plays", 5, "orange", "UTC");

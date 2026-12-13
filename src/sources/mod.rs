@@ -33,6 +33,8 @@ pub struct Found {
     pub spotify: Option<Loaded>,
     /// YouTube Music plays from the YouTube history. `None` when no file has it.
     pub youtube: Option<Loaded>,
+    /// Better Together plays. `None` when no file has them.
+    pub bt: Option<Loaded>,
     /// Names of the files that hold none of them.
     pub unused: Vec<String>,
 }
@@ -43,6 +45,8 @@ pub enum Content {
     Extended(Vec<Play>),
     /// Spotify's basic history.
     Basic(Vec<Play>),
+    /// Better Together's history.
+    Bt(Vec<Play>),
     /// The YouTube history, as JSON.
     YouTube(Vec<Play>),
     /// The YouTube history as HTML, which can't be read; the file's name.
@@ -51,7 +55,7 @@ pub enum Content {
     Unused(String),
 }
 
-/// Reads every Spotify and YouTube history in `files`, as [`parse`] and
+/// Reads every Spotify, YouTube and Better Together history in `files`, as [`parse`] and
 /// [`combine`] do.
 pub fn read(files: &[File], avg_minutes: f64) -> Result<Found> {
     let mut contents = vec![];
@@ -82,6 +86,8 @@ pub fn parse(f: &File, avg_minutes: f64) -> Result<Vec<Content>> {
         } else {
             Content::Unused(f.name.clone())
         }
+    } else if let Some(plays) = spotify::parse_bt(text) {
+        Content::Bt(plays)
     } else if let Some(plays) = spotify::parse_extended(text) {
         Content::Extended(plays)
     } else if let Some(plays) = spotify::parse_basic(text) {
@@ -121,13 +127,14 @@ fn unzip(f: &File) -> Result<Vec<File>> {
 /// `My Activity.json` hold the same ones) count once. Fails when the YouTube
 /// history is only there as HTML.
 pub fn combine<'a>(contents: impl IntoIterator<Item = &'a Content>) -> Result<Found> {
-    let (mut extended, mut basic, mut html) = (vec![], vec![], None);
+    let (mut extended, mut basic, mut bt, mut html) = (vec![], vec![], vec![], None);
     let mut youtube: Option<Vec<Play>> = None;
     let mut unused = vec![];
     for c in contents {
         match c {
             Content::Extended(plays) => extended.extend_from_slice(plays),
             Content::Basic(plays) => basic.extend_from_slice(plays),
+            Content::Bt(plays) => bt.extend_from_slice(plays),
             Content::YouTube(plays) => youtube.get_or_insert_default().extend_from_slice(plays),
             Content::Html(name) => {
                 html.get_or_insert(name);
@@ -170,9 +177,15 @@ pub fn combine<'a>(contents: impl IntoIterator<Item = &'a Content>) -> Result<Fo
         },
     };
 
+    let bt = (!bt.is_empty()).then(|| Loaded {
+        plays: bt,
+        warnings: vec![],
+    });
+
     Ok(Found {
         spotify,
         youtube,
+        bt,
         unused,
     })
 }
@@ -262,6 +275,17 @@ mod tests {
         assert!(spotify.warnings.is_empty());
         assert_eq!(found.youtube.unwrap().plays[0].artist, "A");
         assert_eq!(found.unused, ["Userdata.json", "empty.json", "other.json"]);
+    }
+
+    #[test]
+    fn bt_history_loads_as_better_together() {
+        let bt = EXTENDED.replace("}]", r#","platform":"bt","video_id":"aaaaaaaaaaa"}]"#);
+        let found = read(&[file("bt-history-alice.json", &bt)], 3.5).unwrap();
+        assert!(found.spotify.is_none());
+        assert_eq!(
+            found.bt.unwrap().plays[0].source,
+            crate::model::Source::BetterTogether
+        );
     }
 
     #[test]

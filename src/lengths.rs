@@ -1,7 +1,7 @@
-//! Song lengths measured from Spotify full plays, so they can be shared without
+//! Song lengths measured from Spotify and Better Together full plays, so they can be shared without
 //! the listening history.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
@@ -141,10 +141,13 @@ pub fn measure(full_plays: &[Play], known: impl Fn(&str) -> bool) -> Measured {
         } else {
             (None, seconds)
         };
+        let video_ids: BTreeSet<&String> =
+            plays.iter().filter_map(|p| p.video_id.as_ref()).collect();
         out.songs.push(SongLength {
             artist,
             title,
             album,
+            video_ids: video_ids.into_iter().cloned().collect(),
             check,
             seconds,
             ..Default::default()
