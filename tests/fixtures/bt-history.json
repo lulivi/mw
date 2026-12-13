@@ -1,0 +1,5 @@
+[
+  {"added_by":"alice","master_metadata_album_album_name":"Random Access Memories","master_metadata_album_artist_name":"Daft Punk","master_metadata_track_name":"Instant Crush","ms_played":210000,"platform":"bt","reason_end":"trackdone","ts":"2025-01-02T20:03:30Z","video_id":"aaaaaaaaaaa"},
+  {"added_by":null,"master_metadata_album_album_name":null,"master_metadata_album_artist_name":"Daft Punk","master_metadata_track_name":"Instant Crush","ms_played":211000,"platform":"bt","reason_end":"trackdone","ts":"2025-01-03T20:03:30Z","video_id":"aaaaaaaaaaa"},
+  {"added_by":null,"master_metadata_album_album_name":null,"master_metadata_album_artist_name":"La Plazuela","master_metadata_track_name":"Si Miro Patrás","ms_played":90000,"platform":"bt","reason_end":"logout","ts":"2025-01-04T20:03:30Z","video_id":"93tpkLkfkt8"}
+]
